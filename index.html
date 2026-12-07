@@ -199,7 +199,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٠</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١١</p>
   </div>
 
   <!-- Sync settings -->
@@ -557,8 +557,42 @@
     del.type = "button"; del.title = "حذف"; del.setAttribute("aria-label", "حذف " + l.name);
     del.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     del.addEventListener("click", () => confirmDelete(scene, l));
-    box.append(pic, del);
+    const ed = el("button", cls + " hover:bg-teal hover:text-white");
+    ed.type = "button"; ed.title = "تعديل الاسم والرابط"; ed.setAttribute("aria-label", "تعديل " + l.name);
+    ed.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    ed.addEventListener("click", () => editLink(scene, l));
+    box.append(ed, pic, del);
     return box;
+  }
+
+  function editLink(scene, l) {
+    if (scene.querySelector("[data-confirm]")) return;
+    const box = el("div", "clay absolute inset-0 z-30 rounded-[28px] flex flex-col justify-center gap-2 p-4");
+    box.dataset.confirm = "";
+    const fcls = "w-full rounded-2xl border-0 bg-field px-3 py-2.5 text-sm text-ink outline-none ring-2 ring-transparent focus:ring-teal";
+    const nm = el("input", fcls); nm.type = "text"; nm.value = l.name; nm.autocomplete = "off";
+    const ur = el("input", fcls + " text-left"); ur.type = "text"; ur.dir = "ltr"; ur.value = l.url; ur.autocomplete = "off";
+    const err = el("p", "text-xs text-rose-500 min-h-[1rem]");
+    const row = el("div", "flex gap-2 justify-center mt-1");
+    const yes = el("button", "btn3d rounded-full bg-teal text-white px-5 py-2 text-sm", "حفظ");
+    yes.style.setProperty("--btn-edge", "var(--teal-deep)");
+    const no = el("button", "btn3d rounded-full px-5 py-2 text-sm text-ink", "إلغاء");
+    no.style.setProperty("--btn-edge", "var(--edge)"); no.style.background = "var(--field)";
+    yes.type = no.type = "button";
+    yes.onclick = () => {
+      const name = nm.value.trim(), url = normalize(ur.value);
+      if (!name) { err.textContent = "اكتب الاسم."; return; }
+      if (!url) { err.textContent = "الرابط غير صحيح."; return; }
+      box.remove();
+      if (name === l.name && url === l.url) return;
+      commit((cur) => cur.map((x) => x.id === l.id ? { ...x, name, url } : x), "تعديل موقع: " + name).catch(() => {});
+    };
+    no.onclick = () => box.remove();
+    [nm, ur].forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") yes.onclick(); if (e.key === "Escape") no.onclick(); }));
+    row.append(yes, no);
+    box.append(nm, ur, err, row);
+    scene.append(box);
+    nm.focus();
   }
 
   function confirmDelete(scene, l) {
@@ -624,7 +658,7 @@
     $("editIcon").classList.toggle("text-teal", !editing);
     $("dragHint").textContent = !editing ? ""
       : q ? "امسح البحث لتتمكن من ترتيب المربعات."
-      : "وضع التعديل: غيّر الصورة 🖼️ أو احذف ✕، واسحب المربعات لترتيبها. اضغط «تم» عند الانتهاء.";
+      : "وضع التعديل: عدّل الاسم والرابط ✏️، أو غيّر الصورة 🖼️، أو احذف ✕، واسحب المربعات لترتيبها. اضغط «تم» عند الانتهاء.";
   }
 
   // ---------- actions ----------
