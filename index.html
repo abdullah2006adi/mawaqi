@@ -199,7 +199,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ٧</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ٨</p>
   </div>
 
   <!-- Sync settings -->
@@ -683,7 +683,10 @@
   // ---------- render ----------
   let lastSig = null, animateNext = true;
   let editMode = false;
-  $("editBtn").addEventListener("click", () => { editMode = !editMode; render(); });
+  $("editBtn").addEventListener("click", () => {
+    if (!canEdit()) { openSettings(); setMsgS("للتعديل من هذا الجهاز، الصق مفتاح GitHub مرة واحدة واضغط «ربط هذا الجهاز»."); return; }
+    editMode = !editMode; render();
+  });
   function render() {
     const grid = $("grid");
     const editable = canEdit() && !showingLegacy;
@@ -712,7 +715,7 @@
     if (sortable) sortable.option("disabled", !dragOn);
     grid.classList.toggle("sorting", dragOn);
     grid.classList.toggle("editing", editing);
-    $("editBtn").classList.toggle("hidden", !editable || n === 0);
+    $("editBtn").classList.toggle("hidden", n === 0 || showingLegacy);
     $("editText").textContent = editing ? "تم" : "تعديل";
     $("editBtn").style.background = editing ? "var(--teal)" : "var(--field)";
     $("editBtn").style.color = editing ? "#fff" : "";
