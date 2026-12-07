@@ -199,42 +199,40 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ٨</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ٩</p>
   </div>
 
   <!-- Sync settings -->
   <div id="settings" class="hidden fixed inset-0 z-50 grid place-items-center p-4 bg-black/30 backdrop-blur-sm">
     <div class="clay w-full max-w-lg rounded-[28px] p-6 max-h-[90vh] overflow-y-auto" style="background: var(--field);">
       <div class="flex items-start justify-between gap-3">
-        <h2 class="font-display font-semibold text-xl">المزامنة مع GitHub</h2>
+        <h2 class="font-display font-semibold text-xl">الحساب</h2>
         <button id="closeSettings" type="button" class="grid place-items-center w-9 h-9 rounded-full hover:bg-black/5" aria-label="إغلاق">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
       <p id="setStatus" class="mt-2 text-sm"></p>
 
-      <label class="block mt-5">
-        <span class="text-sm text-soft">مفتاح GitHub</span>
-        <input id="tokenInput" type="text" name="gh-key" dir="ltr" autocomplete="off" data-lpignore="true" data-form-type="other" style="-webkit-text-security: disc;" spellcheck="false" placeholder="github_pat_…"
-          class="mt-1.5 w-full rounded-2xl border-0 bg-white/70 dark:bg-white/5 px-4 py-3 text-left text-ink outline-none ring-2 ring-transparent focus:ring-teal">
-      </label>
-      <div class="mt-4 flex flex-wrap gap-3">
-        <button id="saveToken" type="button" class="btn3d rounded-2xl px-6 py-2.5 font-display font-semibold text-white bg-teal" style="--btn-edge: var(--teal-deep);">ربط هذا الجهاز</button>
-        <button id="removeToken" type="button" class="btn3d hidden rounded-2xl px-5 py-2.5 text-sm text-ink ring-1 ring-line" style="--btn-edge: var(--edge); background: var(--panel);">إزالة المفتاح من هذا الجهاز</button>
+      <form id="loginForm" class="mt-5 grid gap-3">
+        <label class="block">
+          <span class="text-sm text-soft">البريد الإلكتروني</span>
+          <input id="lgEmail" type="email" name="email" autocomplete="username" dir="ltr"
+            class="mt-1.5 w-full rounded-2xl border-0 bg-white/70 dark:bg-white/5 px-4 py-3 text-left text-ink outline-none ring-2 ring-transparent focus:ring-teal">
+        </label>
+        <label class="block">
+          <span class="text-sm text-soft">كلمة المرور</span>
+          <input id="lgPass" type="password" name="password" autocomplete="current-password" dir="ltr"
+            class="mt-1.5 w-full rounded-2xl border-0 bg-white/70 dark:bg-white/5 px-4 py-3 text-left text-ink outline-none ring-2 ring-transparent focus:ring-teal">
+        </label>
+        <div class="flex flex-wrap gap-3 mt-1">
+          <button id="loginBtn" type="submit" class="btn3d rounded-2xl px-6 py-2.5 font-display font-semibold text-white bg-teal" style="--btn-edge: var(--teal-deep);">دخول</button>
+        </div>
+      </form>
+      <div id="loggedBox" class="hidden mt-5">
+        <p class="text-sm">الحساب: <b id="lgWho" dir="ltr"></b></p>
+        <button id="logoutBtn" type="button" class="btn3d mt-4 rounded-2xl px-5 py-2.5 text-sm text-ink ring-1 ring-line" style="--btn-edge: var(--edge); background: var(--panel);">تسجيل الخروج</button>
       </div>
       <p id="setMsg" role="alert" class="hidden mt-3 text-sm"></p>
-
-      <details class="mt-6 text-sm text-soft">
-        <summary class="cursor-pointer font-medium text-ink">كيف أحصل على المفتاح؟</summary>
-        <ol class="list-decimal pr-5 mt-3 space-y-1.5 leading-relaxed">
-          <li>افتح <a class="text-teal underline" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">صفحة إنشاء المفتاح في GitHub</a>.</li>
-          <li>في <b>Token name</b> اكتب: <span dir="ltr">mawaqi</span>، وفي <b>Expiration</b> اختر أطول مدة.</li>
-          <li>في <b>Repository access</b> اختر <b>Only select repositories</b> ثم اختر <b dir="ltr">mawaqi</b>.</li>
-          <li>في <b>Permissions</b> افتح <b>Repository permissions</b>، وعند <b>Contents</b> اختر <b>Read and write</b>.</li>
-          <li>اضغط <b>Generate token</b>، وانسخ المفتاح والصقه هنا.</li>
-        </ol>
-        <p class="mt-3">المفتاح يُحفظ في هذا المتصفح فقط، ولا يستطيع إلا تعديل مستودع mawaqi.</p>
-      </details>
     </div>
   </div>
 
@@ -243,39 +241,30 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- where the data lives ----------
-  let OWNER = "abdullah2006adi", REPO = "mawaqi";
-  if (/\.github\.io$/i.test(location.hostname)) {
-    OWNER = location.hostname.split(".")[0];
-    const seg = location.pathname.split("/").filter(Boolean)[0];
-    if (seg && !/\.html?$/i.test(seg)) REPO = seg;
-  }
-  const BRANCH = "main", FILE = "sites.json";
-  const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-  const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
-
-  const K_TOKEN = "mawaqi-token", K_CACHE = "mawaqi-cache", K_IMG = "mawaqi-imgcache", K_LEGACY = "my-sites-v1";
+  // Same Firebase project and login as «كشف التسميع»: signed in there = signed in here.
+  const FB_BASE = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const FB_CFG = { apiKey: 'AIzaSyCSC9ZNWNNbD7mBjQVY7Gn-JrYuaavUvGw', authDomain: 'tasmee3-5c661.firebaseapp.com', projectId: 'tasmee3-5c661', storageBucket: 'tasmee3-5c661.firebasestorage.app', messagingSenderId: '600444483772', appId: '1:600444483772:web:e6a21ea05c1300b84678b9' };
+  const RAW = "https://raw.githubusercontent.com/abdullah2006adi/mawaqi/main/";
+  const GH_SITES = "https://api.github.com/repos/abdullah2006adi/mawaqi/contents/sites.json?ref=main";
+  const K_CACHE = "mawaqi-cache", K_IMG = "mawaqi-fsimg";
 
   const ls = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
-    raw(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
-    setRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
   };
 
-  let token = ls.raw(K_TOKEN);
+  let fb = null, user = null, unsub = null;
   let sites = ls.get(K_CACHE, []);
   let imgCache = ls.get(K_IMG, {});
-  let legacy = (ls.get(K_LEGACY, []) || []).filter((l) => l && l.name && l.url);
   let loaded = false;
   let query = "";
   let pendingImg = null;
   let changeTarget = null;
   let justDragged = false;
-  let showingLegacy = false;
+  const showingLegacy = false;
   const canTilt = window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
                   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const canEdit = () => !!token;
+  const canEdit = () => !!user;
 
   try {
     $("hijri").textContent = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura",
@@ -283,22 +272,15 @@
   } catch (e) {}
 
   // ---------- helpers ----------
-  function b64encode(str) {
-    const bytes = new TextEncoder().encode(str);
-    let bin = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return btoa(bin);
-  }
   function b64decode(b64) {
     const bin = atob((b64 || "").replace(/\s/g, ""));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function parseSites(text) {
-    const j = JSON.parse(text);
-    const arr = Array.isArray(j) ? j : (j && j.sites) || [];
-    return arr.filter((s) => s && typeof s.name === "string" && typeof s.url === "string" && s.id);
+  function cleanSites(arr) {
+    return (arr || []).filter((s) => s && typeof s.name === "string" && typeof s.url === "string" && s.id)
+      .map((s) => { const o = { id: s.id, name: s.name, url: s.url, createdAt: s.createdAt || 0 }; if (s.img) o.img = s.img; return o; });
   }
   function newId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function normalize(raw) {
@@ -315,38 +297,25 @@
   function ar(n) { return n.toLocaleString("ar-EG"); }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function showMsg(t) { const m = $("msg"); m.textContent = t; m.classList.toggle("hidden", !t); }
+  function updateBanner() {}
 
-  // ---------- GitHub API ----------
-  function headers() {
-    return { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  // ---------- Firebase ----------
+  async function fbLoad() {
+    if (fb) return fb;
+    const [A, AU, FS] = await Promise.all(["firebase-app.js", "firebase-auth.js", "firebase-firestore.js"].map((f) => import(FB_BASE + f)));
+    const app = (A.getApps ? A.getApps() : []).find((x) => x.name === "tasmee3") || A.initializeApp(FB_CFG, "tasmee3");
+    fb = { AU, FS, auth: AU.getAuth(app), db: FS.getFirestore(app) };
+    return fb;
   }
-  function ghError(status) {
-    const e = new Error("gh " + status); e.status = status; return e;
-  }
-  async function ghGet(path) {
-    const r = await fetch(`${API}/contents/${path}?ref=${BRANCH}`, { headers: headers(), cache: "no-store" });
-    if (r.status === 404) return null;
-    if (!r.ok) throw ghError(r.status);
-    return r.json();
-  }
-  async function ghPut(path, b64, sha, message) {
-    const body = { message, content: b64, branch: BRANCH };
-    if (sha) body.sha = sha;
-    const r = await fetch(`${API}/contents/${path}`, { method: "PUT", headers: headers(), body: JSON.stringify(body) });
-    if (!r.ok) throw ghError(r.status);
-    return r.json();
-  }
-  async function ghDelete(path, sha, message) {
-    const r = await fetch(`${API}/contents/${path}`, { method: "DELETE", headers: headers(), body: JSON.stringify({ message, sha, branch: BRANCH }) });
-    if (!r.ok && r.status !== 404) throw ghError(r.status);
-  }
+  const sitesRef = () => fb.FS.doc(fb.db, "tasmee3", user.uid, "mawaqi", "sites");
+  const imgRef = (id) => fb.FS.doc(fb.db, "tasmee3", user.uid, "mawaqi_img", id);
   function explain(e) {
-    const s = e && e.status;
-    if (s === 401) return "المفتاح غير صحيح أو انتهت صلاحيته. أدخل مفتاحاً جديداً من زر المزامنة.";
-    if (s === 403 || s === 404) return "المفتاح لا يملك صلاحية الكتابة على مستودع mawaqi. أنشئ مفتاحاً يختار المستودع mawaqi مع Contents: Read and write.";
-    if (s === 422 || s === 409) return "تغيّرت البيانات من جهاز آخر في اللحظة نفسها. حدّث الصفحة وحاول مرة أخرى.";
-    if (s >= 500) return "خدمة GitHub لا تستجيب الآن. حاول بعد قليل.";
-    return "تعذر الاتصال بـ GitHub. تحقق من الإنترنت ثم حاول مرة أخرى.";
+    const c = (e && e.code) || "";
+    if (c.includes("permission-denied")) return "قاعدة البيانات رفضت الحفظ (صلاحيات Firestore).";
+    if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found") || c.includes("invalid-email")) return "البريد أو كلمة المرور غير صحيحة.";
+    if (c.includes("too-many-requests")) return "محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة.";
+    if (c.includes("unauthenticated")) return "سجّل الدخول أولاً.";
+    return "تعذر الحفظ. تحقق من الإنترنت ثم حاول مرة أخرى.";
   }
 
   // one write at a time
@@ -359,76 +328,76 @@
     return p;
   }
 
-  // apply a change to the latest copy on GitHub and save it
-  function commit(mutate, message) {
+  function commit(mutate) {
     sites = mutate(sites.slice()); cacheSites(); render(); // show it straight away
-    return enqueue(async () => {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const j = await ghGet(FILE);
-        const cur = j ? parseSites(b64decode(j.content)) : [];
-        const next = mutate(cur);
-        try {
-          await ghPut(FILE, b64encode(JSON.stringify({ version: 1, sites: next }, null, 2)), j && j.sha, message);
-          sites = next; cacheSites(); render();
-          return true;
-        } catch (e) {
-          if ((e.status === 409 || e.status === 422) && attempt < 2) continue;
-          throw e;
-        }
-      }
-    }).catch((e) => { setSync("error", explain(e)); pull(); throw e; });
+    return enqueue(() => fb.FS.runTransaction(fb.db, async (tx) => {
+      const snap = await tx.get(sitesRef());
+      const cur = snap.exists() ? cleanSites(snap.data().sites) : [];
+      tx.set(sitesRef(), { sites: cleanSites(mutate(cur)), updated: Date.now() });
+    })).catch((e) => { setSync("error", explain(e)); throw e; });
   }
 
   async function uploadImage(dataUrl) {
-    const path = "img/" + newId() + ".jpg";
-    await enqueue(() => ghPut(path, dataUrl.split(",")[1], null, "صورة موقع"));
-    imgCache[path] = dataUrl;
-    if (!ls.set(K_IMG, imgCache)) { imgCache = { [path]: dataUrl }; ls.set(K_IMG, imgCache); }
-    return path;
+    const id = newId();
+    await enqueue(() => fb.FS.setDoc(imgRef(id), { data: dataUrl }));
+    const key = "fs:" + id;
+    imgCache[key] = dataUrl;
+    if (!ls.set(K_IMG, imgCache)) { imgCache = { [key]: dataUrl }; ls.set(K_IMG, imgCache); }
+    return key;
   }
   function deleteImage(path) {
-    if (!path || !path.startsWith("img/")) return;
-    enqueue(async () => {
-      const j = await ghGet(path);
-      if (j && j.sha) await ghDelete(path, j.sha, "حذف صورة");
-    }).catch(() => {});
+    if (!path || !path.startsWith("fs:") || !user) return;
+    enqueue(() => fb.FS.deleteDoc(imgRef(path.slice(3)))).catch(() => {});
     delete imgCache[path]; ls.set(K_IMG, imgCache);
   }
-  function imgSrc(path) {
-    if (!path) return "";
-    if (path.startsWith("data:")) return path;
-    return imgCache[path] || RAW + path;
+  function setImg(pic, path) {
+    if (path.startsWith("data:")) { pic.src = path; return; }
+    if (path.startsWith("fs:")) {
+      if (imgCache[path]) { pic.src = imgCache[path]; return; }
+      (async () => {
+        try {
+          await fbLoad();
+          if (!user) return;
+          const d = await fb.FS.getDoc(imgRef(path.slice(3)));
+          if (d.exists()) { imgCache[path] = d.data().data; ls.set(K_IMG, imgCache); pic.src = imgCache[path]; }
+        } catch (e) {}
+      })();
+      return;
+    }
+    pic.src = RAW + path;  // older pictures kept on GitHub
   }
 
   // ---------- reading ----------
   function cacheSites() { ls.set(K_CACHE, sites); }
-  async function pull() {
+  async function githubSites() {
     try {
-      let list;
-      if (token) {
-        const j = await ghGet(FILE);
-        list = j ? parseSites(b64decode(j.content)) : [];
-      } else {
-        // read straight from the repository (no key needed, always up to date)
-        let r = null;
-        try { r = await fetch(`${API}/contents/${FILE}?ref=${BRANCH}`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" }); } catch (e) {}
-        if (r && r.ok) list = parseSites(b64decode((await r.json()).content));
-        else if (r && r.status === 404) list = [];
-        else {
-          // fallback: the published copy of the site
-          const p = await fetch(FILE + "?t=" + Date.now(), { cache: "no-store" });
-          if (p.status === 404) list = [];
-          else if (!p.ok) throw ghError(p.status);
-          else list = parseSites(await p.text());
-        }
+      const r = await fetch(GH_SITES, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+      if (!r.ok) return null;
+      const j = JSON.parse(b64decode((await r.json()).content));
+      return cleanSites(Array.isArray(j) ? j : j.sites);
+    } catch (e) { return null; }
+  }
+  let migrating = false;
+  function startUser(u) {
+    user = u; setSync("ok"); refreshSettings(); render();
+    if (unsub) unsub();
+    unsub = fb.FS.onSnapshot(sitesRef(), async (snap) => {
+      if (!snap.exists()) {
+        // first time: bring over the sites saved earlier on GitHub
+        if (migrating) return; migrating = true;
+        const list = (await githubSites()) || sites;
+        try { await fb.FS.setDoc(sitesRef(), { sites: cleanSites(list), updated: Date.now() }); }
+        catch (e) { setSync("error", explain(e)); }
+        return;
       }
-      sites = list; cacheSites();
-      if (token && syncState !== "saving") setSync("ok");
-    } catch (e) {
-      if (token) setSync("error", explain(e));
-    }
-    loaded = true;
-    render(); updateBanner();
+      if (snap.metadata.hasPendingWrites) return;
+      sites = cleanSites(snap.data().sites); cacheSites();
+      loaded = true; render();
+    }, (e) => { setSync("error", explain(e)); loaded = true; render(); });
+  }
+  function stopUser() {
+    if (unsub) unsub(); unsub = null; user = null;
+    setSync("off"); refreshSettings(); render();
   }
 
   // ---------- sync status ----------
@@ -439,31 +408,25 @@
     const svg = {
       ok: '<svg class="w-4 h-4 text-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
       saving: '<svg class="w-4 h-4 text-teal spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>',
-      off: '<svg class="w-4 h-4 text-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 13 3.5 3.5 0 0 0 6.5 19z"/></svg>',
+      off: '<svg class="w-4 h-4 text-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
       error: '<svg class="w-4 h-4 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg>',
     };
     icon.innerHTML = svg[state] || svg.off;
-    text.textContent = { ok: "متزامن", saving: "جارٍ الحفظ…", off: "عرض فقط", error: "خطأ في الحفظ" }[state] || "";
+    text.textContent = { ok: "متزامن", saving: "جارٍ الحفظ…", off: "تسجيل الدخول", error: "خطأ في الحفظ" }[state] || "";
     text.className = state === "error" ? "text-rose-500" : "text-soft";
     if (state === "error" && message) showMsg(message);
     if (state === "ok") showMsg("");
-    refreshSettings();
   }
 
-  // ---------- settings ----------
+  // ---------- account ----------
   function refreshSettings() {
-    const st = $("setStatus");
-    if (token) {
-      st.textContent = syncState === "error" ? "هذا الجهاز مربوط، لكن آخر حفظ لم ينجح." : "هذا الجهاز مربوط. أي تعديل هنا يظهر في كل أجهزتك.";
-      st.className = "mt-2 text-sm " + (syncState === "error" ? "text-rose-500" : "text-teal");
-    } else {
-      st.textContent = "هذا الجهاز يعرض مواقعك محدّثة دائماً دون مفتاح. المفتاح تحتاجه فقط إن أردت الإضافة أو الترتيب أو الحذف من هذا الجهاز.";
-      st.className = "mt-2 text-sm text-soft";
-    }
-    $("removeToken").classList.toggle("hidden", !token);
-    $("saveToken").textContent = token ? "تحديث المفتاح" : "ربط هذا الجهاز";
+    $("loginForm").classList.toggle("hidden", !!user);
+    $("loggedBox").classList.toggle("hidden", !user);
+    if (user) $("lgWho").textContent = user.email || "";
+    $("setStatus").textContent = user ? "" : "سجّل الدخول بحساب «كشف التسميع» نفسه.";
+    $("setStatus").className = "mt-2 text-sm text-soft";
   }
-  function openSettings() { refreshSettings(); setMsgS(""); $("settings").classList.remove("hidden"); setTimeout(() => $("tokenInput").focus(), 50); }
+  function openSettings() { refreshSettings(); setMsgS(""); $("settings").classList.remove("hidden"); if (!user) setTimeout(() => $("lgEmail").focus(), 50); }
   function closeSettings() { $("settings").classList.add("hidden"); }
   function setMsgS(t, ok) { const m = $("setMsg"); m.textContent = t; m.className = "mt-3 text-sm " + (ok ? "text-teal" : "text-rose-500") + (t ? "" : " hidden"); }
 
@@ -472,81 +435,20 @@
   $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) closeSettings(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettings(); });
 
-  $("saveToken").addEventListener("click", async () => {
-    const t = $("tokenInput").value.trim();
-    if (!t) { setMsgS("الصق المفتاح أولاً."); return; }
-    $("saveToken").disabled = true; setMsgS("جارٍ التحقق…", true);
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const em = $("lgEmail").value.trim(), pw = $("lgPass").value;
+    if (!em || !pw) return;
+    $("loginBtn").disabled = true; setMsgS("");
     try {
-      const r = await fetch(API, { headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + t }, cache: "no-store" });
-      if (r.status === 401) throw ghError(401);
-      if (!r.ok) throw ghError(r.status);
-      const info = await r.json();
-      if (info.permissions && info.permissions.push === false) throw ghError(403);
-      token = t; ls.setRaw(K_TOKEN, t);
-      $("tokenInput").value = "";
-      setMsgS("تم الربط بنجاح.", true);
-      setSync("ok");
-      await pull();
-      setTimeout(closeSettings, 700);
-    } catch (e) {
-      setMsgS(e.status === 401 ? "المفتاح غير صحيح. انسخه كاملاً وحاول مرة أخرى."
-        : e.status === 404 || e.status === 403 ? "المفتاح لا يصل إلى مستودع mawaqi. عند إنشائه اختر المستودع mawaqi."
-        : "تعذر الاتصال بـ GitHub. تحقق من الإنترنت.");
-    }
-    $("saveToken").disabled = false;
+      await fbLoad();
+      await fb.AU.signInWithEmailAndPassword(fb.auth, em, pw);
+      $("lgPass").value = "";
+      closeSettings();
+    } catch (er) { setMsgS(explain(er)); }
+    $("loginBtn").disabled = false;
   });
-  $("removeToken").addEventListener("click", () => {
-    token = ""; ls.del(K_TOKEN);
-    setSync("off"); setMsgS("أُزيل المفتاح من هذا الجهاز.", true);
-    render(); updateBanner();
-  });
-
-  // ---------- old sites saved only in this browser ----------
-  function updateBanner() {
-    const remoteUrls = new Set(sites.map((s) => s.url));
-    const missing = legacy.filter((l) => !remoteUrls.has(normalize(l.url) || l.url));
-    showingLegacy = loaded && !token && sites.length === 0 && missing.length > 0;
-    const b = $("banner");
-    if (!loaded || missing.length === 0) { b.classList.add("hidden"); render(); return; }
-    b.classList.remove("hidden");
-    const n = missing.length;
-    const word = n === 1 ? "موقع واحد محفوظ" : n === 2 ? "موقعان محفوظان" : ar(n) + " مواقع محفوظة";
-    if (token) {
-      $("bannerText").textContent = `في هذا المتصفح ${word} لم تُرفع بعد. ارفعها لتظهر في كل أجهزتك.`;
-      $("bannerBtn").textContent = "رفع المواقع";
-      $("bannerBtn").onclick = () => migrate(missing);
-    } else {
-      $("bannerText").textContent = `في هذا المتصفح ${word} لا تظهر في أجهزتك الأخرى. اربط هذا الجهاز لرفعها.`;
-      $("bannerBtn").textContent = "ربط هذا الجهاز";
-      $("bannerBtn").onclick = openSettings;
-    }
-    render();
-  }
-  async function migrate(list) {
-    const btn = $("bannerBtn");
-    btn.disabled = true;
-    try {
-      list = list.slice().sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || (a.createdAt || 0) - (b.createdAt || 0));
-      const items = [];
-      for (let i = 0; i < list.length; i++) {
-        btn.textContent = `جارٍ الرفع ${ar(i + 1)} من ${ar(list.length)}…`;
-        const l = list[i];
-        const item = { id: newId(), name: l.name, url: normalize(l.url) || l.url, createdAt: l.createdAt || Date.now() };
-        if (typeof l.img === "string" && l.img.startsWith("data:image/")) item.img = await uploadImage(l.img);
-        items.push(item);
-      }
-      await commit((cur) => {
-        const have = new Set(cur.map((s) => s.url));
-        return cur.concat(items.filter((s) => !have.has(s.url)));
-      }, "رفع المواقع المحفوظة");
-      ls.setRaw(K_LEGACY + "-backup", JSON.stringify(legacy));
-      ls.del(K_LEGACY); legacy = [];
-      updateBanner();
-    } catch (e) {
-      btn.textContent = "حاول مرة أخرى";
-    }
-    btn.disabled = false;
-  }
+  $("logoutBtn").addEventListener("click", async () => { try { await fb.AU.signOut(fb.auth); } catch (e) {} closeSettings(); });
 
   // ---------- images ----------
   function readImage(file, cb) {
@@ -603,8 +505,7 @@
     if (l.img) {
       const pic = el("img", "absolute inset-0 w-full h-full object-cover");
       pic.alt = ""; pic.draggable = false;
-      pic.onerror = () => { if (!pic.dataset.fb && !l.img.startsWith("data:")) { pic.dataset.fb = "1"; pic.src = l.img; } };
-      pic.src = imgSrc(l.img);
+      setImg(pic, l.img);
       face.append(pic);
       a.append(face);
       a.setAttribute("aria-label", l.name);
@@ -684,7 +585,7 @@
   let lastSig = null, animateNext = true;
   let editMode = false;
   $("editBtn").addEventListener("click", () => {
-    if (!canEdit()) { openSettings(); setMsgS("للتعديل من هذا الجهاز، الصق مفتاح GitHub مرة واحدة واضغط «ربط هذا الجهاز»."); return; }
+    if (!canEdit()) { openSettings(); return; }
     editMode = !editMode; render();
   });
   function render() {
@@ -729,7 +630,7 @@
   // ---------- actions ----------
   $("addForm").addEventListener("submit", async (ev) => {
     ev.preventDefault(); showMsg("");
-    if (!canEdit()) { showMsg("هذا الجهاز غير مربوط بعد. اربطه أولاً لتتمكن من الإضافة."); openSettings(); return; }
+    if (!canEdit()) { openSettings(); return; }
     const name = $("name").value.trim();
     const url = normalize($("url").value);
     if (!name) { showMsg("اكتب اسم الموقع."); $("name").focus(); return; }
@@ -789,11 +690,24 @@
   }
 
   // ---------- start ----------
-  setSync(token ? "ok" : "off");
+  setSync("off");
   render();
-  pull();
-  // pick up changes made on other devices when coming back to this tab
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && pending === 0) pull(); });
+  (async () => {
+    try {
+      await fbLoad();
+      fb.AU.onAuthStateChanged(fb.auth, async (u) => {
+        if (u) { if (!user || user.uid !== u.uid) startUser(u); }
+        else {
+          if (user) stopUser();
+          if (!sites.length) { const g = await githubSites(); if (g) sites = g; }
+          loaded = true; render();
+        }
+      });
+    } catch (e) {
+      const g = await githubSites(); if (g) sites = g;
+      loaded = true; render();
+    }
+  })();
 })();
 </script>
 </body>
