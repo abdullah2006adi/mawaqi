@@ -199,7 +199,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١١</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٢</p>
   </div>
 
   <!-- Sync settings -->
@@ -463,6 +463,7 @@
         c.width = c.height = out;
         const ctx = c.getContext("2d");
         ctx.imageSmoothingQuality = "high";
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out, out); // JPEG has no transparency
         ctx.drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, out, out);
         cb(c.toDataURL("image/jpeg", 0.85));
       };
