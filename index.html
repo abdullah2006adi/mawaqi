@@ -199,7 +199,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٢</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٣</p>
   </div>
 
   <!-- Sync settings -->
@@ -666,8 +666,12 @@
   $("addForm").addEventListener("submit", async (ev) => {
     ev.preventDefault(); showMsg("");
     if (!canEdit()) { openSettings(); return; }
-    const name = $("name").value.trim();
-    const url = normalize($("url").value);
+    let name = $("name").value.trim();
+    let rawUrl = $("url").value.trim();
+    // name and link typed in each other's box: swap them
+    const looksLink = (t) => /^(https?:\/\/|www\.)/i.test(t) || /^[^\s]+\.[a-z]{2,}(\/|$)/i.test(t);
+    if (looksLink(name) && !looksLink(rawUrl)) { [name, rawUrl] = [rawUrl, name]; $("name").value = name; $("url").value = rawUrl; }
+    const url = normalize(rawUrl);
     if (!name) { showMsg("اكتب اسم الموقع."); $("name").focus(); return; }
     if (!url) { showMsg("الرابط غير صحيح. اكتبه مثل: example.com"); $("url").focus(); return; }
     const btn = $("addBtn"); btn.disabled = true;
