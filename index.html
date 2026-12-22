@@ -97,6 +97,8 @@
   #grid.editing .scene { animation: jiggle .5s ease-in-out infinite; }
   #grid.editing .scene:nth-child(2n) { animation-delay: -.25s; }
   #grid.editing .scene.sortable-chosen, #grid.editing .scene.sortable-ghost { animation: none; }
+  .folder-scene.drop-over .tile, .crumb.drop-over { outline: 3px solid var(--teal); outline-offset: 4px; }
+  .crumb.drop-over { border-radius: 10px; }
   .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   @keyframes rise { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
   .rise { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -181,10 +183,18 @@
 
     <!-- Toolbar -->
     <div id="toolbar" class="hidden mt-12 mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 class="font-display font-semibold text-2xl">المواقع</h2>
+      <div class="min-w-0">
+        <nav id="crumbs" class="flex flex-wrap items-center gap-1 font-display font-semibold text-2xl" aria-label="المسار"></nav>
         <p id="dragHint" class="text-soft text-sm mt-0.5"></p>
       </div>
+      <form id="folderForm" class="hidden flex gap-2 items-center">
+        <input id="folderName" type="text" autocomplete="off" data-form-type="other" placeholder="اسم المجلد"
+          class="w-40 rounded-full border-0 bg-field px-4 py-2.5 text-sm text-ink outline-none ring-2 ring-transparent focus:ring-teal">
+        <button type="submit" class="btn3d rounded-full px-4 py-2.5 text-sm font-display font-medium text-white bg-teal inline-flex items-center gap-1.5" style="--btn-edge: var(--teal-deep);">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
+          مجلد جديد
+        </button>
+      </form>
       <div class="relative w-full sm:w-80">
         <svg class="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="search" type="search" name="site-filter" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="ابحث في مواقعك…"
@@ -203,7 +213,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٤</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٥</p>
   </div>
 
   <!-- Sync settings -->
@@ -259,6 +269,8 @@
 
   let fb = null, user = null, unsub = null;
   let sites = ls.get(K_CACHE, []);
+  let folders = ls.get("mawaqi-folders", []);
+  let curFolder = "";
   let imgCache = ls.get(K_IMG, {});
   let loaded = false;
   let query = "";
@@ -284,7 +296,11 @@
   }
   function cleanSites(arr) {
     return (arr || []).filter((s) => s && typeof s.name === "string" && typeof s.url === "string" && s.id)
-      .map((s) => { const o = { id: s.id, name: s.name, url: s.url, createdAt: s.createdAt || 0 }; if (s.img) o.img = s.img; return o; });
+      .map((s) => { const o = { id: s.id, name: s.name, url: s.url, createdAt: s.createdAt || 0 }; if (s.img) o.img = s.img; if (s.folder) o.folder = s.folder; return o; });
+  }
+  function cleanFolders(arr) {
+    return (arr || []).filter((f) => f && f.id && typeof f.name === "string")
+      .map((f) => ({ id: f.id, name: f.name, parent: f.parent || "" }));
   }
   function newId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function normalize(raw) {
@@ -332,14 +348,18 @@
     return p;
   }
 
-  function commit(mutate) {
-    sites = mutate(sites.slice()); cacheSites(); render(); // show it straight away
+  // change sites and folders together; shown at once, then saved
+  function commitState(fn) {
+    const next = fn({ sites: sites.slice(), folders: folders.slice() });
+    sites = next.sites; folders = next.folders; cacheSites(); render();
     return enqueue(() => fb.FS.runTransaction(fb.db, async (tx) => {
       const snap = await tx.get(sitesRef());
-      const cur = snap.exists() ? cleanSites(snap.data().sites) : [];
-      tx.set(sitesRef(), { sites: cleanSites(mutate(cur)), updated: Date.now() });
+      const d = snap.exists() ? snap.data() : {};
+      const st = fn({ sites: cleanSites(d.sites), folders: cleanFolders(d.folders) });
+      tx.set(sitesRef(), { sites: cleanSites(st.sites), folders: cleanFolders(st.folders), updated: Date.now() });
     })).catch((e) => { setSync("error", explain(e)); throw e; });
   }
+  function commit(mutate) { return commitState((st) => ({ sites: mutate(st.sites), folders: st.folders })); }
 
   async function uploadImage(dataUrl) {
     const id = newId();
@@ -372,7 +392,7 @@
   }
 
   // ---------- reading ----------
-  function cacheSites() { ls.set(K_CACHE, sites); }
+  function cacheSites() { ls.set(K_CACHE, sites); ls.set("mawaqi-folders", folders); }
   async function githubSites() {
     try {
       const r = await fetch(GH_SITES, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
@@ -390,12 +410,12 @@
         // first time: bring over the sites saved earlier on GitHub
         if (migrating) return; migrating = true;
         const list = (await githubSites()) || sites;
-        try { await fb.FS.setDoc(sitesRef(), { sites: cleanSites(list), updated: Date.now() }); }
+        try { await fb.FS.setDoc(sitesRef(), { sites: cleanSites(list), folders: [], updated: Date.now() }); }
         catch (e) { setSync("error", explain(e)); }
         return;
       }
       if (snap.metadata.hasPendingWrites) return;
-      sites = cleanSites(snap.data().sites); cacheSites();
+      sites = cleanSites(snap.data().sites); folders = cleanFolders(snap.data().folders); cacheSites();
       loaded = true; render();
     }, (e) => { setSync("error", explain(e)); loaded = true; render(); });
   }
@@ -566,7 +586,11 @@
     ed.type = "button"; ed.title = "تعديل الاسم والرابط"; ed.setAttribute("aria-label", "تعديل " + l.name);
     ed.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
     ed.addEventListener("click", () => editLink(scene, l));
-    box.append(ed, pic, del);
+    const mv = el("button", cls + " hover:bg-teal hover:text-white");
+    mv.type = "button"; mv.title = "نقل إلى مجلد"; mv.setAttribute("aria-label", "نقل " + l.name);
+    mv.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6m-2-2 2 2-2 2"/></svg>';
+    mv.addEventListener("click", () => moveMenu(scene, l));
+    box.append(ed, pic, mv, del);
     return box;
   }
 
@@ -599,6 +623,161 @@
     scene.append(box);
     nm.focus();
   }
+
+  // ---------- folders ----------
+  const folderIds = () => new Set(folders.map((f) => f.id));
+  const siteFolder = (l) => (l.folder && folderIds().has(l.folder)) ? l.folder : "";
+  const byName = (a, b) => a.name.localeCompare(b.name, "ar");
+  function folderPath(id) {
+    const out = []; const seen = new Set();
+    while (id && !seen.has(id)) { seen.add(id); const f = folders.find((x) => x.id === id); if (!f) break; out.unshift(f); id = f.parent; }
+    return out;
+  }
+  function descendants(id) {
+    const out = new Set([id]); let grew = true;
+    while (grew) { grew = false; folders.forEach((f) => { if (out.has(f.parent) && !out.has(f.id)) { out.add(f.id); grew = true; } }); }
+    return out;
+  }
+  function sitesUnder(id) { const d = descendants(id); return sites.filter((s) => d.has(siteFolder(s))); }
+  function openFolder(id) {
+    curFolder = id || "";
+    try { history.pushState(null, "", curFolder ? "#" + curFolder : location.pathname); } catch (e) {}
+    render(); window.scrollTo({ top: 0 });
+  }
+  window.addEventListener("popstate", () => { const h = location.hash.slice(1); curFolder = folders.some((f) => f.id === h) ? h : ""; render(); });
+  function moveSite(siteId, folderId) {
+    commit((cur) => cur.map((x) => x.id === siteId ? (folderId ? { ...x, folder: folderId } : (({ folder, ...rest }) => rest)(x)) : x)).catch(() => {});
+  }
+
+  function miniTile(l) {
+    const box = el("div", "relative rounded-xl overflow-hidden bg-white/60");
+    if (l.img) {
+      const pic = el("img", "absolute inset-0 w-full h-full object-cover"); pic.alt = ""; pic.draggable = false;
+      setImg(pic, l.img); box.append(pic);
+    } else {
+      const [c1, c2, c3] = paletteFor(l.name + l.url);
+      box.style.background = `linear-gradient(150deg, ${c1}, ${c2})`;
+      const t = el("span", "absolute inset-0 grid place-items-center font-display font-bold text-xl", (l.name.trim()[0] || "؟"));
+      t.style.color = c3; box.append(t);
+    }
+    return box;
+  }
+
+  function folderCard(f, i, editing) {
+    const scene = el("div", "folder-scene scene group relative" + (animateNext ? " rise" : ""));
+    scene.style.animationDelay = Math.min(i * 50, 500) + "ms";
+    scene.dataset.folder = f.id;
+    const a = el("a", "tile block focus:outline-none focus-visible:ring-4 focus-visible:ring-teal");
+    a.href = "#" + f.id; a.draggable = false;
+    a.style.setProperty("--tile-edge", "rgba(36,52,63,.14)");
+    a.addEventListener("click", (e) => { e.preventDefault(); if (!justDragged) openFolder(f.id); });
+    const face = el("div", "tile-face p-3 grid grid-cols-2 grid-rows-2 gap-2");
+    face.style.background = "linear-gradient(150deg, var(--field), var(--page2))";
+    const inner = sitesUnder(f.id).slice(0, 4);
+    inner.forEach((l) => face.append(miniTile(l)));
+    for (let k = inner.length; k < 4; k++) face.append(el("div", "rounded-xl bg-white/40 dark:bg-white/5"));
+    a.append(face, el("div", "glare"));
+    const cap = el("div", "mt-3 flex items-baseline justify-center gap-2 text-center px-2");
+    cap.append(el("h3", "font-display font-semibold text-base sm:text-lg truncate", f.name));
+    const n = sitesUnder(f.id).length;
+    cap.append(el("span", "text-xs text-soft tabular-nums", ar(n)));
+    scene.append(a, cap);
+    if (editing) {
+      const box = el("div", "absolute top-3 left-3 z-20 flex gap-2");
+      const cls = "grid place-items-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-lg ring-1 ring-black/5 transition";
+      const rn = el("button", cls + " hover:bg-teal hover:text-white"); rn.type = "button"; rn.title = "إعادة تسمية";
+      rn.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+      rn.addEventListener("click", () => renameFolder(scene, f));
+      const dl = el("button", cls + " text-rose-500 hover:bg-rose-500 hover:text-white"); dl.type = "button"; dl.title = "حذف المجلد";
+      dl.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+      dl.addEventListener("click", () => deleteFolder(scene, f));
+      box.append(rn, dl); scene.append(box);
+    }
+    return scene;
+  }
+
+  function overlay(scene) {
+    if (scene.querySelector("[data-confirm]")) return null;
+    const box = el("div", "clay absolute inset-x-0 top-0 aspect-square z-30 rounded-[28px] flex flex-col justify-center gap-2 p-4");
+    box.dataset.confirm = "";
+    scene.append(box);
+    return box;
+  }
+  function btnPair(okText, okCls, okEdge) {
+    const row = el("div", "flex gap-2 justify-center mt-1");
+    const yes = el("button", "btn3d rounded-full text-white px-5 py-2 text-sm " + okCls, okText); yes.style.setProperty("--btn-edge", okEdge);
+    const no = el("button", "btn3d rounded-full px-5 py-2 text-sm text-ink", "إلغاء"); no.style.setProperty("--btn-edge", "var(--edge)"); no.style.background = "var(--field)";
+    yes.type = no.type = "button"; row.append(yes, no);
+    return { row, yes, no };
+  }
+  function renameFolder(scene, f) {
+    const box = overlay(scene); if (!box) return;
+    const nm = el("input", "w-full rounded-2xl border-0 bg-field px-3 py-2.5 text-sm text-ink outline-none ring-2 ring-transparent focus:ring-teal");
+    nm.type = "text"; nm.value = f.name; nm.autocomplete = "off";
+    const { row, yes, no } = btnPair("حفظ", "bg-teal", "var(--teal-deep)");
+    yes.onclick = () => {
+      const name = nm.value.trim(); box.remove();
+      if (!name || name === f.name) return;
+      commitState((st) => ({ sites: st.sites, folders: st.folders.map((x) => x.id === f.id ? { ...x, name } : x) })).catch(() => {});
+    };
+    no.onclick = () => box.remove();
+    nm.addEventListener("keydown", (e) => { if (e.key === "Enter") yes.onclick(); if (e.key === "Escape") no.onclick(); });
+    box.append(nm, row); nm.focus(); nm.select();
+  }
+  function deleteFolder(scene, f) {
+    const box = overlay(scene); if (!box) return;
+    box.classList.add("text-center");
+    box.append(el("p", "font-display font-semibold", "حذف مجلد «" + f.name + "»؟"));
+    box.append(el("p", "text-xs text-soft", "تنتقل مواقعه إلى المجلد الأعلى."));
+    const { row, yes, no } = btnPair("حذف", "bg-rose-500", "#c2414f");
+    yes.onclick = () => {
+      box.remove();
+      commitState((st) => ({
+        sites: st.sites.map((x) => x.folder === f.id ? (f.parent ? { ...x, folder: f.parent } : (({ folder, ...rest }) => rest)(x)) : x),
+        folders: st.folders.filter((x) => x.id !== f.id).map((x) => x.parent === f.id ? { ...x, parent: f.parent } : x),
+      })).catch(() => {});
+    };
+    no.onclick = () => box.remove();
+    box.append(row); no.focus();
+  }
+  function moveMenu(scene, l) {
+    const box = overlay(scene); if (!box) return;
+    box.classList.remove("justify-center"); box.classList.add("justify-start", "overflow-y-auto");
+    box.append(el("p", "font-display font-semibold text-sm mb-1", "نقل إلى:"));
+    const here = siteFolder(l);
+    const opts = [{ id: "", label: "الرئيسية" }].concat(
+      folders.map((f) => ({ id: f.id, label: folderPath(f.id).map((x) => x.name).join(" ‹ ") })).sort((a, b) => a.label.localeCompare(b.label, "ar")));
+    opts.forEach((o) => {
+      const b = el("button", "w-full text-right rounded-xl px-3 py-2 text-sm transition " + (o.id === here ? "bg-teal text-white" : "bg-field hover:ring-2 hover:ring-teal"), o.label);
+      b.type = "button";
+      b.onclick = () => { box.remove(); if (o.id !== here) moveSite(l.id, o.id); };
+      box.append(b);
+    });
+    const no = el("button", "mt-1 text-xs text-soft underline", "إلغاء"); no.type = "button"; no.onclick = () => box.remove();
+    box.append(no);
+  }
+
+  function renderCrumbs(q) {
+    const nav = $("crumbs"); nav.textContent = "";
+    const mk = (label, id, last) => {
+      const b = el(last ? "span" : "button", "crumb px-1 " + (last ? "" : "text-teal hover:underline"), label);
+      if (!last) { b.type = "button"; b.onclick = () => openFolder(id); }
+      b.dataset.crumb = id;
+      return b;
+    };
+    if (q) { nav.append(mk("نتائج البحث", "", true)); return; }
+    const path = folderPath(curFolder);
+    nav.append(mk("المواقع", "", path.length === 0));
+    path.forEach((f, i) => { nav.append(el("span", "text-soft text-lg", "‹")); nav.append(mk(f.name, f.id, i === path.length - 1)); });
+  }
+
+  $("folderForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("folderName").value.trim(); if (!name) { $("folderName").focus(); return; }
+    $("folderName").value = "";
+    const f = { id: "f" + newId().slice(1), name, parent: curFolder };
+    commitState((st) => ({ sites: st.sites, folders: st.folders.concat([f]) })).catch(() => {});
+  });
 
   function confirmDelete(scene, l) {
     if (scene.querySelector("[data-confirm]")) return;
@@ -634,21 +813,29 @@
     const editing = editable && editMode;
     const source = showingLegacy ? legacy.map((l, i) => ({ id: "legacy" + i, ...l })) : sites;
     const q = query.trim().toLowerCase();
-    const list = source.filter((l) => !q || l.name.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
+    if (curFolder && !folders.some((f) => f.id === curFolder)) curFolder = "";
+    const list = q ? source.filter((l) => l.name.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
+                   : source.filter((l) => siteFolder(l) === curFolder);
+    const flist = q ? folders.filter((f) => f.name.toLowerCase().includes(q)).sort(byName)
+                    : folders.filter((f) => (folderIds().has(f.parent) ? f.parent : "") === curFolder).sort(byName);
     // rebuild the tiles only when something really changed, so a tap is never interrupted
-    const sig = JSON.stringify([editing, list.map((l) => [l.id, l.name, l.url, l.img || ""])]);
+    const sig = JSON.stringify([editing, curFolder, q, folders, flist.map((f) => sitesUnder(f.id).slice(0, 4).map((l) => [l.id, l.img || ""])), list.map((l) => [l.id, l.name, l.url, l.img || ""])]);
     if (sig !== lastSig) {
       lastSig = sig;
       grid.textContent = "";
-      list.forEach((l, i) => grid.append(card(l, i, editing)));
-      if (list.length) animateNext = false;
+      flist.forEach((f, i) => grid.append(folderCard(f, i, editing)));
+      list.forEach((l, i) => grid.append(card(l, i + flist.length, editing)));
+      if (list.length || flist.length) animateNext = false;
     }
+    renderCrumbs(q);
+    $("folderForm").classList.toggle("hidden", !editing || !!q);
 
     const n = source.length;
     $("loading").classList.toggle("hidden", loaded || n > 0);
     $("empty").classList.toggle("hidden", !loaded || n > 0);
-    $("toolbar").classList.toggle("hidden", n === 0);
-    $("noResults").classList.toggle("hidden", !(n && !list.length));
+    $("toolbar").classList.toggle("hidden", n === 0 && !folders.length);
+    $("noResults").textContent = q ? "لا توجد نتائج مطابقة." : "المجلد فارغ.";
+    $("noResults").classList.toggle("hidden", !((n || folders.length) && !list.length && !flist.length));
     $("count").textContent = n === 0 ? "لا توجد مواقع" : n === 1 ? "موقع واحد" : n === 2 ? "موقعان" : n <= 10 ? ar(n) + " مواقع" : ar(n) + " موقعاً";
 
     const dragOn = editing && !q && !!sortable;
@@ -663,7 +850,7 @@
     $("editIcon").classList.toggle("text-teal", !editing);
     $("dragHint").textContent = !editing ? ""
       : q ? "امسح البحث لتتمكن من ترتيب المربعات."
-      : "وضع التعديل: عدّل الاسم والرابط ✏️، أو غيّر الصورة 🖼️، أو احذف ✕، واسحب المربعات لترتيبها. اضغط «تم» عند الانتهاء.";
+      : "اسحب الموقع إلى مجلد لنقله إليه، أو إلى اسم المجلد الأعلى في المسار لإخراجه.";
   }
 
   // ---------- actions ----------
@@ -681,6 +868,7 @@
     const btn = $("addBtn"); btn.disabled = true;
     try {
       const item = { id: newId(), name, url, createdAt: Date.now() };
+      if (curFolder && !query.trim()) item.folder = curFolder;
       if (pendingImg) item.img = await uploadImage(pendingImg);
       $("name").value = ""; $("url").value = ""; setPending(null);
       await commit((cur) => cur.concat([item]), "إضافة موقع: " + name);
@@ -721,19 +909,39 @@
     sortable = Sortable.create($("grid"), {
       animation: 220, easing: "cubic-bezier(.2,.8,.2,1)",
       delay: 200, delayOnTouchOnly: true, touchStartThreshold: 6,
-      filter: "button, [data-confirm]", preventOnFilter: false,
+      filter: "button, input, [data-confirm], .folder-scene", preventOnFilter: false,
+      onMove: (evt) => !(evt.related && evt.related.classList.contains("folder-scene")),
       onEnd: (evt) => {
-        if (evt.oldIndex === evt.newIndex) return;
         justDragged = true; setTimeout(() => { justDragged = false; }, 300);
-        const ids = [...$("grid").children].map((c) => c.dataset.id);
-        const pos = new Map(ids.map((id, i) => [id, i]));
-        commit((cur) => cur.slice().sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9)), "ترتيب المواقع").catch(() => {});
+        const target = dropTarget; clearDrop();
+        const siteId = evt.item.dataset.id;
+        if (target !== null && siteId) {
+          if (target !== curFolder) { lastSig = null; moveSite(siteId, target); return; }
+        }
+        if (evt.oldIndex === evt.newIndex) return;
+        const ids = [...$("grid").children].map((c) => c.dataset.id).filter(Boolean);
+        commit((cur) => {
+          const inView = new Set(ids); let k = 0;
+          return cur.map((x) => inView.has(x.id) ? cur.find((y) => y.id === ids[k++]) : x);
+        }).catch(() => {});
       },
     });
   }
 
+  // where a dragged site is over: a folder square or a crumb
+  let dropTarget = null, dropEl = null;
+  function clearDrop() { if (dropEl) dropEl.classList.remove("drop-over"); dropEl = null; dropTarget = null; }
+  document.addEventListener("dragover", (e) => {
+    if (!editMode) return;
+    const t = e.target.closest && (e.target.closest(".folder-scene") || e.target.closest("[data-crumb]"));
+    if (t === dropEl) return;
+    clearDrop();
+    if (t) { dropEl = t; dropTarget = t.dataset.folder ?? t.dataset.crumb; t.classList.add("drop-over"); }
+  });
+
   // ---------- start ----------
   setSync("off");
+  { const h = location.hash.slice(1); if (folders.some((f) => f.id === h)) curFolder = h; }
   render();
   (async () => {
     try {
