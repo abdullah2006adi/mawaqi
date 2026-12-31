@@ -214,7 +214,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٨</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٩</p>
   </div>
 
   <div id="outZone" class="hidden rounded-full bg-teal text-white px-6 py-3 font-display font-medium shadow-lg">إخراج من المجموعة</div>
@@ -313,11 +313,11 @@
   }
   function cleanSites(arr) {
     return (arr || []).filter((s) => s && typeof s.name === "string" && typeof s.url === "string" && s.id)
-      .map((s) => { const o = { id: s.id, name: s.name, url: s.url, createdAt: s.createdAt || 0 }; if (s.img) o.img = s.img; if (s.folder) o.folder = s.folder; return o; });
+      .map((s) => { const o = { id: s.id, name: s.name, url: s.url, createdAt: s.createdAt || 0 }; if (s.img) o.img = s.img; if (s.folder) o.folder = s.folder; if (typeof s.order === "number") o.order = s.order; return o; });
   }
   function cleanFolders(arr) {
     return (arr || []).filter((f) => f && f.id && typeof f.name === "string")
-      .map((f) => ({ id: f.id, name: f.name, parent: f.parent || "" }));
+      .map((f) => { const o = { id: f.id, name: f.name, parent: f.parent || "" }; if (typeof f.order === "number") o.order = f.order; return o; });
   }
   function newId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function normalize(raw) {
@@ -656,7 +656,7 @@
     while (grew) { grew = false; folders.forEach((f) => { if (out.has(f.parent) && !out.has(f.id)) { out.add(f.id); grew = true; } }); }
     return out;
   }
-  function sitesUnder(id) { const d = descendants(id); return sites.filter((s) => d.has(siteFolder(s))); }
+  function sitesUnder(id) { const d = descendants(id); return sites.filter((s) => d.has(siteFolder(s))).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9)); }
   function openFolder(id) {
     curFolder = id || "";
     try { history.pushState(null, "", curFolder ? "#" + curFolder : location.pathname); } catch (e) {}
@@ -664,7 +664,22 @@
   }
   window.addEventListener("popstate", () => { const h = location.hash.slice(1); curFolder = folders.some((f) => f.id === h) ? h : ""; render(); });
   function moveSite(siteId, folderId) {
-    commit((cur) => cur.map((x) => x.id === siteId ? (folderId ? { ...x, folder: folderId } : (({ folder, ...rest }) => rest)(x)) : x)).catch(() => {});
+    commit((cur) => cur.map((x) => {
+      if (x.id !== siteId) return x;
+      const { folder, order, ...rest } = x;  // lands last in its new place
+      return folderId ? { ...rest, folder: folderId } : rest;
+    })).catch(() => {});
+  }
+  // groups and sites share one order; until something is arranged, groups come first
+  function viewItems() {
+    const fs = folders.filter((f) => (folderIds().has(f.parent) ? f.parent : "") === curFolder).sort(byName).map((f) => ({ f, id: f.id, order: f.order }));
+    const ss = sites.filter((l) => siteFolder(l) === curFolder).map((l) => ({ l, id: l.id, order: l.order }));
+    return fs.concat(ss).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9));
+  }
+  function withOrder(st, ids) {
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    const put = (x) => pos.has(x.id) ? { ...x, order: pos.get(x.id) } : x;
+    return { sites: st.sites.map(put), folders: st.folders.map(put) };
   }
 
   function miniTile(l) {
@@ -832,18 +847,19 @@
     const source = showingLegacy ? legacy.map((l, i) => ({ id: "legacy" + i, ...l })) : sites;
     const q = query.trim().toLowerCase();
     if (curFolder && !folders.some((f) => f.id === curFolder)) curFolder = "";
-    const list = q ? source.filter((l) => l.name.toLowerCase().includes(q) || l.url.toLowerCase().includes(q))
-                   : source.filter((l) => siteFolder(l) === curFolder);
-    const flist = q ? folders.filter((f) => f.name.toLowerCase().includes(q)).sort(byName)
-                    : folders.filter((f) => (folderIds().has(f.parent) ? f.parent : "") === curFolder).sort(byName);
+    const items = q
+      ? folders.filter((f) => f.name.toLowerCase().includes(q)).sort(byName).map((f) => ({ f, id: f.id }))
+          .concat(source.filter((l) => l.name.toLowerCase().includes(q) || l.url.toLowerCase().includes(q)).map((l) => ({ l, id: l.id })))
+      : viewItems();
     // rebuild the tiles only when something really changed, so a tap is never interrupted
-    const sig = JSON.stringify([editing, curFolder, q, folders, flist.map((f) => sitesUnder(f.id).slice(0, 9).map((l) => [l.id, l.img || ""])), list.map((l) => [l.id, l.name, l.url, l.img || ""])]);
+    const sig = JSON.stringify([editing, curFolder, q, items.map((x) => x.f
+      ? [x.id, x.f.name, sitesUnder(x.id).length, sitesUnder(x.id).slice(0, 9).map((l) => [l.id, l.name, l.img || ""])]
+      : [x.id, x.l.name, x.l.url, x.l.img || ""])]);
     if (sig !== lastSig && !drag) {
       lastSig = sig;
       grid.textContent = "";
-      flist.forEach((f, i) => grid.append(folderCard(f, i, editing)));
-      list.forEach((l, i) => grid.append(card(l, i + flist.length, editing)));
-      if (list.length || flist.length) animateNext = false;
+      items.forEach((x, i) => grid.append(x.f ? folderCard(x.f, i, editing) : card(x.l, i, editing)));
+      if (items.length) animateNext = false;
     }
     renderCrumbs(q);
     $("folderForm").classList.toggle("hidden", !editing || !!q);
@@ -853,7 +869,7 @@
     $("empty").classList.toggle("hidden", !loaded || n > 0);
     $("toolbar").classList.toggle("hidden", n === 0 && !folders.length);
     $("noResults").textContent = q ? "لا توجد نتائج مطابقة." : "المجلد فارغ.";
-    $("noResults").classList.toggle("hidden", !((n || folders.length) && !list.length && !flist.length));
+    $("noResults").classList.toggle("hidden", !((n || folders.length) && !items.length));
     $("count").textContent = n === 0 ? "لا توجد مواقع" : n === 1 ? "موقع واحد" : n === 2 ? "موقعان" : n <= 10 ? ar(n) + " مواقع" : ar(n) + " موقعاً";
 
     grid.classList.toggle("editing", editing);
@@ -933,10 +949,9 @@
       if (sc === drag.src) continue;
       const r = sc.getBoundingClientRect(), g = 16;
       if (x < r.left - g || x > r.right + g || y < r.top - g || y > r.bottom + g) continue;
-      if (sc.dataset.folder) return { el: sc, kind: "folder", id: sc.dataset.folder };
-      const k = (x - r.left) / r.width;
-      if (k > .22 && k < .78) return { el: sc, kind: "merge", id: sc.dataset.id };
-      return { el: sc, kind: k >= .78 ? "before" : "after", id: sc.dataset.id };  // right side comes first in Arabic
+      const k = (x - r.left) / r.width, id = sc.dataset.folder || sc.dataset.id;
+      if (!drag.isFolder && k > .22 && k < .78) return { el: sc, kind: sc.dataset.folder ? "folder" : "merge", id };
+      return { el: sc, kind: k >= .5 ? "before" : "after", id };  // right side comes first in Arabic
     }
     return null;
   }
@@ -959,7 +974,7 @@
     float.style.width = r.width + "px";
     float.style.transformOrigin = (p.x0 - r.left) + "px " + (p.y0 - r.top) + "px";
     const path = folderPath(curFolder);
-    drag = { src: p.src, id: p.src.dataset.id, float, x: p.x, y: p.y, dx: p.x0 - r.left, dy: p.y0 - r.top,
+    drag = { src: p.src, id: p.src.dataset.folder || p.src.dataset.id, isFolder: !!p.src.dataset.folder, float, x: p.x, y: p.y, dx: p.x0 - r.left, dy: p.y0 - r.top,
              up: path.length > 1 ? path[path.length - 2].id : "", bar: el("div", "ins-bar"), t: null };
     p.src.classList.add("drag-src"); document.body.append(float); document.body.classList.add("dragging");
     $("outZone").classList.toggle("hidden", !curFolder);
@@ -974,23 +989,35 @@
     requestAnimationFrame(tick);
   }
   function endDrag(drop) {
-    const { src, id, float, t } = drag;
+    const { src, id, isFolder, float, t } = drag;
     clearDrop();
     src.classList.remove("drag-src"); float.remove(); document.body.classList.remove("dragging");
     $("outZone").classList.add("hidden");
     drag = null; justDragged = true; setTimeout(() => { justDragged = false; }, 300);
     render();
     if (!drop || !t) return;
-    if (t.kind === "folder") moveSite(id, t.id);
+    if (t.kind === "folder" && isFolder) {
+      commitState((st) => ({ sites: st.sites, folders: st.folders.map((x) => {
+        if (x.id !== id) return x;
+        const { order, ...rest } = x; return { ...rest, parent: t.id };
+      }) })).catch(() => {});
+    } else if (t.kind === "folder") moveSite(id, t.id);
     else if (t.kind === "merge") askGroup(id, t.id);
-    else commit((cur) => {
-      const me = cur.find((x) => x.id === id), out = cur.filter((x) => x.id !== id);
-      const k = out.findIndex((x) => x.id === t.id);
-      if (!me || k < 0) return cur;
-      out.splice(t.kind === "before" ? k : k + 1, 0, me);
-      return out;
-    }).catch(() => {});
+    else {
+      const ids = viewItems().map((x) => x.id).filter((x) => x !== id), k = ids.indexOf(t.id);
+      if (k < 0) return;
+      ids.splice(t.kind === "before" ? k : k + 1, 0, id);
+      commitState((st) => withOrder(st, ids)).catch(() => {});
+    }
   }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || drag) return;
+    const open = document.querySelector("[data-confirm]");
+    if (open) { open.remove(); return; }
+    if (!$("groupBox").classList.contains("hidden") || !$("settings").classList.contains("hidden")) return;
+    if (editMode) { editMode = false; render(); }
+  }, true);
 
   let press = null;
   const dropPress = () => { if (press) clearTimeout(press.timer); press = null; };
@@ -998,7 +1025,7 @@
     if (press || drag || e.button !== 0 || !e.isPrimary || !canEdit() || query.trim()) return;
     if (e.target.closest("button, input, [data-confirm]")) return;
     const src = e.target.closest(".scene");
-    if (!src || !src.dataset.id) return;
+    if (!src) return;
     const p = press = { src, pid: e.pointerId, touch: e.pointerType !== "mouse", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
     if (p.touch) p.timer = setTimeout(() => { if (press === p && p.src.isConnected) startDrag(p); else dropPress(); }, 320);
   });
@@ -1034,10 +1061,11 @@
     if (!name) { $("groupName").focus(); return; }
     closeGroup(); if (!g) return;
     const f = { id: "f" + newId().slice(1), name, parent: g.parent };
-    commitState((st) => ({
-      sites: st.sites.map((x) => x.id === g.a || x.id === g.b ? { ...x, folder: f.id } : x),
+    const ids = viewItems().map((x) => x.id === g.b ? f.id : x.id).filter((x) => x !== g.a);  // the group takes the target's place
+    commitState((st) => withOrder({
+      sites: st.sites.map((x) => { if (x.id !== g.a && x.id !== g.b) return x; const { order, ...rest } = x; return { ...rest, folder: f.id }; }),
       folders: st.folders.concat([f]),
-    })).catch(() => {});
+    }, ids)).catch(() => {});
   });
   $("groupCancel").addEventListener("click", closeGroup);
   $("groupBox").addEventListener("pointerdown", (e) => { if (e.target === $("groupBox")) closeGroup(); });
