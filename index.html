@@ -13,7 +13,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script>
   tailwind.config = {
     theme: {
@@ -87,17 +86,20 @@
   .glare { position: absolute; inset: 0; border-radius: 28px; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.45), transparent 55%); }
   .tile * { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
-  .sortable-ghost { opacity: .35; }
-  .sortable-ghost .tile { box-shadow: none !important; outline: 3px dashed var(--teal); outline-offset: 4px; }
-  .sortable-drag .tile { transform: scale(1.04) !important; }
+  .tile, #grid .scene { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .drag-src { opacity: .3; animation: none !important; }
+  .drag-float { position: fixed; z-index: 60; pointer-events: none; margin: 0; animation: none !important; transform: scale(.82); opacity: .95; }
+  .merge-over .tile { outline: 4px solid var(--teal); outline-offset: 5px; transform: scale(.9) !important; }
+  .ins-bar { position: absolute; top: 4%; height: 92%; width: 6px; border-radius: 6px; background: var(--teal); pointer-events: none; z-index: 25; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  #outZone { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 55; }
   #grid.sorting .tile { cursor: grab; }
 
   #grid.editing .tile { outline: 2px dashed var(--teal); outline-offset: 5px; }
   @keyframes jiggle { 0%,100% { transform: rotate(-.6deg) } 50% { transform: rotate(.6deg) } }
   #grid.editing .scene { animation: jiggle .5s ease-in-out infinite; }
   #grid.editing .scene:nth-child(2n) { animation-delay: -.25s; }
-  #grid.editing .scene.sortable-chosen, #grid.editing .scene.sortable-ghost { animation: none; }
-  .folder-scene.drop-over .tile, .crumb.drop-over { outline: 3px solid var(--teal); outline-offset: 4px; }
+  .folder-scene.drop-over .tile, .crumb.drop-over, #outZone.drop-over { outline: 3px solid var(--teal); outline-offset: 4px; }
   .crumb.drop-over { border-radius: 10px; }
   .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   @keyframes rise { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
@@ -185,7 +187,6 @@
     <div id="toolbar" class="hidden mt-12 mb-6 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <nav id="crumbs" class="flex flex-wrap items-center gap-1 font-display font-semibold text-2xl" aria-label="المسار"></nav>
-        <p id="dragHint" class="text-soft text-sm mt-0.5"></p>
       </div>
       <form id="folderForm" class="hidden flex gap-2 items-center">
         <input id="folderName" type="text" autocomplete="off" data-form-type="other" placeholder="اسم المجلد"
@@ -213,7 +214,22 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٥</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٦</p>
+  </div>
+
+  <div id="outZone" class="hidden rounded-full bg-teal text-white px-6 py-3 font-display font-medium shadow-lg">إخراج من المجموعة</div>
+
+  <!-- Name a new group -->
+  <div id="groupBox" class="hidden fixed inset-0 z-50 grid place-items-center p-4 bg-black/30 backdrop-blur-sm">
+    <form id="groupForm" class="clay w-full max-w-xs rounded-[28px] p-5 grid gap-4" style="background: var(--field);">
+      <div id="groupMinis" class="grid grid-cols-2 gap-3"></div>
+      <input id="groupName" type="text" autocomplete="off" data-form-type="other" placeholder="اسم المجموعة" aria-label="اسم المجموعة"
+        class="w-full rounded-2xl border-0 bg-white/70 dark:bg-white/5 px-4 py-3 text-center text-ink outline-none ring-2 ring-transparent focus:ring-teal">
+      <div class="flex gap-2 justify-center">
+        <button type="submit" class="btn3d rounded-full px-6 py-2 text-sm text-white bg-teal" style="--btn-edge: var(--teal-deep);">حفظ</button>
+        <button id="groupCancel" type="button" class="btn3d rounded-full px-5 py-2 text-sm text-ink" style="--btn-edge: var(--edge); background: var(--panel);">إلغاء</button>
+      </div>
+    </form>
   </div>
 
   <!-- Sync settings -->
@@ -277,6 +293,7 @@
   let pendingImg = null;
   let changeTarget = null;
   let justDragged = false;
+  let drag = null;
   const showingLegacy = false;
   const canTilt = window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
                   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -820,7 +837,7 @@
                     : folders.filter((f) => (folderIds().has(f.parent) ? f.parent : "") === curFolder).sort(byName);
     // rebuild the tiles only when something really changed, so a tap is never interrupted
     const sig = JSON.stringify([editing, curFolder, q, folders, flist.map((f) => sitesUnder(f.id).slice(0, 4).map((l) => [l.id, l.img || ""])), list.map((l) => [l.id, l.name, l.url, l.img || ""])]);
-    if (sig !== lastSig) {
+    if (sig !== lastSig && !drag) {
       lastSig = sig;
       grid.textContent = "";
       flist.forEach((f, i) => grid.append(folderCard(f, i, editing)));
@@ -838,9 +855,6 @@
     $("noResults").classList.toggle("hidden", !((n || folders.length) && !list.length && !flist.length));
     $("count").textContent = n === 0 ? "لا توجد مواقع" : n === 1 ? "موقع واحد" : n === 2 ? "موقعان" : n <= 10 ? ar(n) + " مواقع" : ar(n) + " موقعاً";
 
-    const dragOn = editing && !q && !!sortable;
-    if (sortable) sortable.option("disabled", !dragOn);
-    grid.classList.toggle("sorting", dragOn);
     grid.classList.toggle("editing", editing);
     $("editBtn").classList.toggle("hidden", n === 0 || showingLegacy);
     $("editText").textContent = editing ? "تم" : "تعديل";
@@ -848,9 +862,6 @@
     $("editBtn").style.color = editing ? "#fff" : "";
     $("editBtn").style.setProperty("--btn-edge", editing ? "var(--teal-deep)" : "var(--edge)");
     $("editIcon").classList.toggle("text-teal", !editing);
-    $("dragHint").textContent = !editing ? ""
-      : q ? "امسح البحث لتتمكن من ترتيب المربعات."
-      : "اسحب الموقع إلى مجلد لنقله إليه، أو إلى اسم المجلد الأعلى في المسار لإخراجه.";
   }
 
   // ---------- actions ----------
@@ -904,40 +915,132 @@
   // some browsers fill fields a moment after load
   setTimeout(() => { if (/@/.test($("search").value)) { $("search").value = ""; query = ""; render(); } }, 800);
 
-  let sortable = null;
-  if (window.Sortable) {
-    sortable = Sortable.create($("grid"), {
-      animation: 220, easing: "cubic-bezier(.2,.8,.2,1)",
-      delay: 200, delayOnTouchOnly: true, touchStartThreshold: 6,
-      filter: "button, input, [data-confirm], .folder-scene", preventOnFilter: false,
-      onMove: (evt) => !(evt.related && evt.related.classList.contains("folder-scene")),
-      onEnd: (evt) => {
-        justDragged = true; setTimeout(() => { justDragged = false; }, 300);
-        const target = dropTarget; clearDrop();
-        const siteId = evt.item.dataset.id;
-        if (target !== null && siteId) {
-          if (target !== curFolder) { lastSig = null; moveSite(siteId, target); return; }
-        }
-        if (evt.oldIndex === evt.newIndex) return;
-        const ids = [...$("grid").children].map((c) => c.dataset.id).filter(Boolean);
-        commit((cur) => {
-          const inView = new Set(ids); let k = 0;
-          return cur.map((x) => inView.has(x.id) ? cur.find((y) => y.id === ids[k++]) : x);
-        }).catch(() => {});
-      },
-    });
+  // ---------- drag: onto a site = group, onto a group = add, beside a site = reorder ----------
+  function clearDrop() {
+    if (!drag || !drag.t) return;
+    drag.t.el.classList.remove("merge-over", "drop-over");
+    drag.bar.remove(); drag.t = null;
+  }
+  function targetAt(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    const c = hit && hit.closest("#outZone, [data-crumb]");
+    if (c) {
+      const id = c.id === "outZone" ? drag.up : c.dataset.crumb;
+      return id === curFolder ? null : { el: c, kind: "folder", id };
+    }
+    for (const sc of $("grid").children) {
+      if (sc === drag.src) continue;
+      const r = sc.getBoundingClientRect(), g = 16;
+      if (x < r.left - g || x > r.right + g || y < r.top - g || y > r.bottom + g) continue;
+      if (sc.dataset.folder) return { el: sc, kind: "folder", id: sc.dataset.folder };
+      const k = (x - r.left) / r.width;
+      if (k > .22 && k < .78) return { el: sc, kind: "merge", id: sc.dataset.id };
+      return { el: sc, kind: k >= .78 ? "before" : "after", id: sc.dataset.id };  // right side comes first in Arabic
+    }
+    return null;
+  }
+  function updateDrag() {
+    const { x, y, dx, dy, float } = drag;
+    float.style.left = (x - dx) + "px"; float.style.top = (y - dy) + "px";
+    const t = targetAt(x, y), o = drag.t;
+    if (t && o && t.el === o.el && t.kind === o.kind) return;
+    clearDrop();
+    if (!t) return;
+    drag.t = t;
+    if (t.kind === "merge") t.el.classList.add("merge-over");
+    else if (t.kind === "folder") t.el.classList.add("drop-over");
+    else { drag.bar.style.left = t.kind === "before" ? "auto" : "-17px"; drag.bar.style.right = t.kind === "before" ? "-17px" : "auto"; t.el.append(drag.bar); }
+  }
+  function startDrag(p) {
+    const r = p.src.getBoundingClientRect();
+    const float = p.src.cloneNode(true);
+    float.classList.remove("rise"); float.classList.add("drag-float");
+    float.style.width = r.width + "px";
+    float.style.transformOrigin = (p.x0 - r.left) + "px " + (p.y0 - r.top) + "px";
+    const path = folderPath(curFolder);
+    drag = { src: p.src, id: p.src.dataset.id, float, x: p.x, y: p.y, dx: p.x0 - r.left, dy: p.y0 - r.top,
+             up: path.length > 1 ? path[path.length - 2].id : "", bar: el("div", "ins-bar"), t: null };
+    p.src.classList.add("drag-src"); document.body.append(float); document.body.classList.add("dragging");
+    $("outZone").classList.toggle("hidden", !curFolder);
+    updateDrag();
+    const tick = () => {
+      if (!drag) return;
+      const h = window.innerHeight, e = 70;
+      const v = drag.y > h - e ? 12 : (drag.y < e && !curFolder) ? -12 : 0;
+      if (v) { window.scrollBy(0, v); updateDrag(); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function endDrag(drop) {
+    const { src, id, float, t } = drag;
+    clearDrop();
+    src.classList.remove("drag-src"); float.remove(); document.body.classList.remove("dragging");
+    $("outZone").classList.add("hidden");
+    drag = null; justDragged = true; setTimeout(() => { justDragged = false; }, 300);
+    render();
+    if (!drop || !t) return;
+    if (t.kind === "folder") moveSite(id, t.id);
+    else if (t.kind === "merge") askGroup(id, t.id);
+    else commit((cur) => {
+      const me = cur.find((x) => x.id === id), out = cur.filter((x) => x.id !== id);
+      const k = out.findIndex((x) => x.id === t.id);
+      if (!me || k < 0) return cur;
+      out.splice(t.kind === "before" ? k : k + 1, 0, me);
+      return out;
+    }).catch(() => {});
   }
 
-  // where a dragged site is over: a folder square or a crumb
-  let dropTarget = null, dropEl = null;
-  function clearDrop() { if (dropEl) dropEl.classList.remove("drop-over"); dropEl = null; dropTarget = null; }
-  document.addEventListener("dragover", (e) => {
-    if (!editMode) return;
-    const t = e.target.closest && (e.target.closest(".folder-scene") || e.target.closest("[data-crumb]"));
-    if (t === dropEl) return;
-    clearDrop();
-    if (t) { dropEl = t; dropTarget = t.dataset.folder ?? t.dataset.crumb; t.classList.add("drop-over"); }
+  let press = null;
+  const dropPress = () => { if (press) clearTimeout(press.timer); press = null; };
+  $("grid").addEventListener("pointerdown", (e) => {
+    if (press || drag || e.button !== 0 || !e.isPrimary || !canEdit() || query.trim()) return;
+    if (e.target.closest("button, input, [data-confirm]")) return;
+    const src = e.target.closest(".scene");
+    if (!src || !src.dataset.id) return;
+    const p = press = { src, pid: e.pointerId, touch: e.pointerType !== "mouse", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    if (p.touch) p.timer = setTimeout(() => { if (press === p && p.src.isConnected) startDrag(p); else dropPress(); }, 320);
   });
+  document.addEventListener("pointermove", (e) => {
+    if (!press || e.pointerId !== press.pid) return;
+    press.x = e.clientX; press.y = e.clientY;
+    if (drag) { drag.x = e.clientX; drag.y = e.clientY; updateDrag(); return; }
+    if (Math.hypot(press.x - press.x0, press.y - press.y0) < 8) return;
+    if (press.touch || !press.src.isConnected) dropPress(); else startDrag(press);
+  });
+  document.addEventListener("pointerup", (e) => { if (press && e.pointerId === press.pid) { dropPress(); if (drag) endDrag(true); } });
+  document.addEventListener("pointercancel", (e) => { if (press && e.pointerId === press.pid) { dropPress(); if (drag) endDrag(false); } });
+  document.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drag) { dropPress(); endDrag(false); } });
+  $("grid").addEventListener("contextmenu", (e) => { if (drag || (press && press.touch)) e.preventDefault(); });
+  $("grid").addEventListener("dragstart", (e) => e.preventDefault());
+
+  // ---------- naming a new group ----------
+  let groupPair = null;
+  function askGroup(a, b) {
+    const pair = [b, a].map((id) => sites.find((x) => x.id === id));
+    if (!pair[0] || !pair[1]) return;
+    groupPair = { a, b, parent: curFolder };
+    $("groupMinis").textContent = "";
+    pair.forEach((l) => { const m = miniTile(l); m.classList.add("aspect-square"); $("groupMinis").append(m); });
+    $("groupName").value = "";
+    $("groupBox").classList.remove("hidden"); $("groupName").focus();
+  }
+  function closeGroup() { groupPair = null; $("groupBox").classList.add("hidden"); }
+  $("groupForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("groupName").value.trim(), g = groupPair;
+    if (!name) { $("groupName").focus(); return; }
+    closeGroup(); if (!g) return;
+    const f = { id: "f" + newId().slice(1), name, parent: g.parent };
+    commitState((st) => ({
+      sites: st.sites.map((x) => x.id === g.a || x.id === g.b ? { ...x, folder: f.id } : x),
+      folders: st.folders.concat([f]),
+    })).catch(() => {});
+  });
+  $("groupCancel").addEventListener("click", closeGroup);
+  $("groupBox").addEventListener("pointerdown", (e) => { if (e.target === $("groupBox")) closeGroup(); });
+  $("groupName").addEventListener("keydown", (e) => { if (e.key === "Escape") closeGroup(); });
 
   // ---------- start ----------
   setSync("off");
