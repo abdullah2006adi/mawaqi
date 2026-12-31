@@ -214,7 +214,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٧</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٨</p>
   </div>
 
   <div id="outZone" class="hidden rounded-full bg-teal text-white px-6 py-3 font-display font-medium shadow-lg">إخراج من المجموعة</div>
@@ -689,11 +689,11 @@
     a.href = "#" + f.id; a.draggable = false;
     a.style.setProperty("--tile-edge", "rgba(36,52,63,.14)");
     a.addEventListener("click", (e) => { e.preventDefault(); if (!justDragged) openFolder(f.id); });
-    const face = el("div", "tile-face p-3 grid grid-cols-2 grid-rows-2 gap-2");
+    const face = el("div", "tile-face p-3 grid grid-cols-3 grid-rows-3 gap-2");
     face.style.background = "linear-gradient(150deg, var(--field), var(--page2))";
-    const inner = sitesUnder(f.id).slice(0, 4);
+    const inner = sitesUnder(f.id).slice(0, 9);
     inner.forEach((l) => face.append(miniTile(l)));
-    for (let k = inner.length; k < 4; k++) face.append(el("div", "rounded-xl bg-white/40 dark:bg-white/5"));
+    for (let k = inner.length; k < 9; k++) face.append(el("div", "rounded-xl bg-white/40 dark:bg-white/5"));
     a.append(face, el("div", "glare"));
     const cap = el("div", "mt-3 flex items-baseline justify-center gap-2 text-center px-2");
     cap.append(el("h3", "font-display font-semibold text-base sm:text-lg truncate", f.name));
@@ -837,7 +837,7 @@
     const flist = q ? folders.filter((f) => f.name.toLowerCase().includes(q)).sort(byName)
                     : folders.filter((f) => (folderIds().has(f.parent) ? f.parent : "") === curFolder).sort(byName);
     // rebuild the tiles only when something really changed, so a tap is never interrupted
-    const sig = JSON.stringify([editing, curFolder, q, folders, flist.map((f) => sitesUnder(f.id).slice(0, 4).map((l) => [l.id, l.img || ""])), list.map((l) => [l.id, l.name, l.url, l.img || ""])]);
+    const sig = JSON.stringify([editing, curFolder, q, folders, flist.map((f) => sitesUnder(f.id).slice(0, 9).map((l) => [l.id, l.img || ""])), list.map((l) => [l.id, l.name, l.url, l.img || ""])]);
     if (sig !== lastSig && !drag) {
       lastSig = sig;
       grid.textContent = "";
