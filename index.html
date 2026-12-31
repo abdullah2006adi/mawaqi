@@ -214,7 +214,7 @@
       <p class="text-soft mt-1">اكتب اسم الموقع ورابطه في الأعلى، واختر له صورة إن شئت، ثم اضغط «إدخال».</p>
     </div>
     <p id="noResults" class="hidden text-center text-soft py-12">لا توجد نتائج مطابقة.</p>
-    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٦</p>
+    <p class="mt-16 text-center text-xs text-soft/70">الإصدار ١٧</p>
   </div>
 
   <div id="outZone" class="hidden rounded-full bg-teal text-white px-6 py-3 font-display font-medium shadow-lg">إخراج من المجموعة</div>
@@ -420,6 +420,7 @@
   }
   let migrating = false;
   function startUser(u) {
+    $("syncBtn").classList.add("hidden"); closeSettings();
     user = u; setSync("ok"); refreshSettings(); render();
     if (unsub) unsub();
     unsub = fb.FS.onSnapshot(sitesRef(), async (snap) => {
@@ -1053,12 +1054,15 @@
         if (u) { if (!user || user.uid !== u.uid) startUser(u); }
         else {
           if (user) stopUser();
+          $("syncBtn").classList.remove("hidden");  // never show an old copy silently
+          openSettings();
           if (!sites.length) { const g = await githubSites(); if (g) sites = g; }
           loaded = true; render();
         }
       });
     } catch (e) {
-      const g = await githubSites(); if (g) sites = g;
+      showMsg("تعذر الاتصال بقاعدة البيانات، والمعروض نسخة قديمة. حدّث الصفحة.");
+      if (!sites.length) { const g = await githubSites(); if (g) sites = g; }
       loaded = true; render();
     }
   })();
